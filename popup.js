@@ -3,6 +3,14 @@ const salvar = (dados) => chrome.storage.local.set(dados);
 
 (async () => {
   const c = await chrome.storage.local.get(PADROES);
+  const explicar = () => {
+    $("privacidade").textContent = $("motor").value === "local"
+      ? "O texto é revisado neste computador e não sai dele."
+      : "O texto do campo é enviado ao servidor do LanguageTool. Evite usar com informações confidenciais.";
+  };
+  $("motor").value = c.motor;
+  explicar();
+  $("motor").onchange = () => { explicar(); salvar({ motor: $("motor").value }); };
   $("idioma").value = c.idioma;
   $("botao").checked = c.botao;
   $("automatico").checked = c.automatico;

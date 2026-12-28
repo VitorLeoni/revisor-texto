@@ -2,7 +2,66 @@ importScripts("core.js");
 
 const API = "https://api.languagetool.org/v2/check";
 
-async function consultar(texto, idioma) {
+const PROGRAMA = "com.revisor.texto";
+let porta = null;
+let proximoId = 0;
+const pendentes = new Map();
+
+function conectar() {
+  if (porta) return porta;
+  const nova = chrome.runtime.connectNative(PROGRAMA);
+  porta = nova;
+  nova.onMessage.addListener((r) => {
+    const espera = pendentes.get(r.id);
+    pendentes.delete(r.id);
+    if (!espera) return;
+    if (r.dados) espera.resolver(r.dados);
+    else espera.rejeitar(new Error("O corretor local não conseguiu revisar este texto."));
+  });
+  nova.onDisconnect.addListener(() => {
+    const motivo = chrome.runtime.lastError?.message ?? "";
+    if (porta === nova) porta = null;
+    const ausente = /not found|forbidden/i.test(motivo);
+    for (const [id, espera] of pendentes) {
+      if (espera.porta !== nova) continue;
+      pendentes.delete(id);
+      espera.rejeitar(Object.assign(new Error(ausente
+        ? "O corretor local não está instalado. Rode local\\instalar.ps1 ou escolha o servidor público no ícone da extensão."
+        : "O corretor local fechou antes de responder. Tente de novo."), { fechou: !ausente }));
+    }
+  });
+  return nova;
+}
+
+function pedirLocal(texto, idioma) {
+  return new Promise((resolver, rejeitar) => {
+    const id = ++proximoId;
+    const p = conectar();
+    const limite = setTimeout(() => {
+      pendentes.delete(id);
+      p.disconnect();
+      if (porta === p) porta = null;
+      rejeitar(new Error("O corretor local demorou demais para responder. Tente de novo."));
+    }, 90000);
+    pendentes.set(id, {
+      porta: p,
+      resolver: (dados) => { clearTimeout(limite); resolver(dados); },
+      rejeitar: (erro) => { clearTimeout(limite); rejeitar(erro); },
+    });
+    p.postMessage({ id, texto, idioma });
+  });
+}
+
+async function consultarLocal(texto, idioma) {
+  try {
+    return await pedirLocal(texto, idioma);
+  } catch (erro) {
+    if (!erro.fechou) throw erro;
+    return pedirLocal(texto, idioma);
+  }
+}
+
+async function consultarServidor(texto, idioma) {
   const corpo = new URLSearchParams({ text: texto, language: idioma, level: "picky" });
   if (idioma === "auto") corpo.set("preferredVariants", "pt-BR,en-US");
   let r;
@@ -19,7 +78,8 @@ async function consultar(texto, idioma) {
 async function revisar(texto) {
   if (texto.length > LIMITE_TEXTO)
     throw new Error(`Texto longo demais. O limite é de ${LIMITE_TEXTO.toLocaleString("pt-BR")} caracteres.`);
-  const { idioma } = await chrome.storage.local.get(PADROES);
+  const { idioma, motor } = await chrome.storage.local.get(PADROES);
+  const consultar = motor === "local" ? consultarLocal : consultarServidor;
   const erros = [];
   let portugues = idioma.startsWith("pt");
   for (const bloco of dividirTexto(texto)) {

@@ -274,7 +274,9 @@ async function revisar({ silencioso = false, focar = false } = {}) {
     if (!silencioso) mostrarAviso("Nada para revisar", "Escreva algo no campo e tente de novo.");
     return;
   }
-  if (!silencioso) { erros = []; mostrarAviso("Revisando…", "Procurando erros no seu texto."); }
+  if (!silencioso) { erros = []; mostrarAviso("Revisando…", config.motor === "local"
+    ? "Procurando erros no seu texto. Na primeira vez, o corretor leva alguns segundos para abrir."
+    : "Procurando erros no seu texto."); }
 
   let resposta;
   try { resposta = await chrome.runtime.sendMessage({ tipo: "revisar", texto: enviado }); }

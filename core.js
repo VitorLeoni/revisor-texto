@@ -1,4 +1,4 @@
-const PADROES = { idioma: "pt-BR", automatico: false, botao: true, sitesBloqueados: [], palavras: [] };
+const PADROES = { motor: "local", idioma: "pt-BR", automatico: false, botao: true, sitesBloqueados: [], palavras: [] };
 const LIMITE_TEXTO = 40000;
 
 function dividirTexto(texto, max = 9000) {

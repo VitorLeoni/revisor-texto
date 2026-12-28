@@ -26,6 +26,12 @@
 <body>
   <h1>Revisor de Texto</h1>
   <p>Clique em um campo de texto e depois no botão verde<span id="atalho"></span>.</p>
+  <label><span>Corretor</span>
+    <select id="motor">
+      <option value="local">Neste computador</option>
+      <option value="servidor">Servidor público</option>
+    </select>
+  </label>
   <label><span>Idioma</span>
     <select id="idioma">
       <option value="pt-BR">Português (Brasil)</option>
@@ -43,7 +49,7 @@
     <summary>Meu dicionário</summary>
     <textarea id="palavras" rows="5" aria-label="Palavras aceitas, uma por linha" placeholder="Uma palavra por linha"></textarea>
   </details>
-  <p class="rodape">Para revisar, o texto do campo é enviado ao serviço LanguageTool. Evite usar com informações confidenciais.</p>
+  <p class="rodape" id="privacidade"></p>
   <script src="core.js"></script>
   <script src="popup.js"></script>
 </body>
