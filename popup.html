@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Revisor de Texto</title>
+<style>
+  :root { color-scheme: light dark; --tinta:light-dark(#1d2327,#eef1f2); --suave:light-dark(#5d6870,#a5b0b6);
+          --linha:light-dark(#dfe4e7,#394348); --marca:light-dark(#0b6b5d,#5cc9b5); }
+  [hidden] { display:none !important; }
+  body { width:310px; margin:0; padding:16px; font:14px/1.45 system-ui,"Segoe UI",sans-serif; color:var(--tinta);
+         background:light-dark(#fff,#1f2528); }
+  h1 { margin:0 0 4px; font-size:17px; }
+  p { margin:0; color:var(--suave); font-size:13px; }
+  label { display:flex; gap:10px; align-items:flex-start; padding:11px 0; border-bottom:1px solid var(--linha); }
+  label:first-of-type { margin-top:8px; }
+  label > span { flex:1; }
+  small { display:block; color:var(--suave); font-size:12.5px; }
+  input { width:17px; height:17px; margin:2px 0 0; accent-color:var(--marca); }
+  select { font:inherit; padding:3px; }
+  details { padding:11px 0; border-bottom:1px solid var(--linha); }
+  summary { cursor:pointer; }
+  textarea { width:100%; box-sizing:border-box; margin-top:8px; font:inherit; resize:vertical; }
+  .rodape { margin-top:12px; }
+</style>
+</head>
+<body>
+  <h1>Revisor de Texto</h1>
+  <p>Clique em um campo de texto e depois no botão verde<span id="atalho"></span>.</p>
+  <label><span>Idioma</span>
+    <select id="idioma">
+      <option value="pt-BR">Português (Brasil)</option>
+      <option value="pt-PT">Português (Portugal)</option>
+      <option value="en-US">Inglês</option>
+      <option value="es">Espanhol</option>
+      <option value="auto">Detectar</option>
+    </select>
+  </label>
+  <label><span>Mostrar o botão nos campos</span><input type="checkbox" id="botao"></label>
+  <label><span>Revisar sozinho<small>Revisa quando você para de digitar e mostra o número de erros no botão.</small></span>
+    <input type="checkbox" id="automatico"></label>
+  <label id="linhaSite" hidden><span>Ativar neste site<small id="nomeSite"></small></span><input type="checkbox" id="site"></label>
+  <details>
+    <summary>Meu dicionário</summary>
+    <textarea id="palavras" rows="5" aria-label="Palavras aceitas, uma por linha" placeholder="Uma palavra por linha"></textarea>
+  </details>
+  <p class="rodape">Para revisar, o texto do campo é enviado ao serviço LanguageTool. Evite usar com informações confidenciais.</p>
+  <script src="core.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
