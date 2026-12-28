@@ -12,10 +12,6 @@ import java.nio.ByteOrder;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.ScheduledFuture;
-import java.util.concurrent.TimeUnit;
 import org.languagetool.DetectedLanguage;
 import org.languagetool.JLanguageTool;
 import org.languagetool.Languages;
@@ -33,22 +29,14 @@ public class Corretor {
         OutputStream saida = System.out;
         System.setOut(new PrintStream(OutputStream.nullOutputStream()));
         DataInputStream entrada = new DataInputStream(new BufferedInputStream(System.in));
-        long minutos = Long.getLong("revisor.minutos", 10L);
-        ScheduledExecutorService relogio = Executors.newSingleThreadScheduledExecutor(r -> {
-            Thread t = new Thread(r);
-            t.setDaemon(true);
-            return t;
-        });
 
         while (true) {
-            ScheduledFuture<?> desligar = relogio.schedule(() -> Runtime.getRuntime().halt(0), minutos, TimeUnit.MINUTES);
             JsonNode pedido;
             try {
                 pedido = ler(entrada);
             } catch (EOFException fim) {
                 return;
             }
-            if (!desligar.cancel(false)) return;
             responder(saida, pedido);
         }
     }

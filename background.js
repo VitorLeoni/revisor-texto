@@ -26,7 +26,7 @@ function conectar() {
       if (espera.porta !== nova) continue;
       pendentes.delete(id);
       espera.rejeitar(Object.assign(new Error(ausente
-        ? "O corretor local não está instalado. Rode local\\instalar.ps1 ou escolha o servidor público no ícone da extensão."
+        ? "O corretor local não está instalado. Dê dois cliques em instalar.cmd, na pasta da extensão, ou escolha o servidor público no ícone da extensão."
         : "O corretor local fechou antes de responder. Tente de novo."), { fechou: !ausente }));
     }
   });
@@ -112,4 +112,10 @@ chrome.runtime.onMessage.addListener((msg, _origem, responder) => {
 chrome.commands.onCommand.addListener(async (comando, aba) => {
   if (comando !== "revisar" || !aba?.id) return;
   chrome.tabs.sendMessage(aba.id, { tipo: "atalho" }).catch(() => {});
+});
+
+chrome.windows.onRemoved.addListener(async () => {
+  if ((await chrome.windows.getAll()).length) return;
+  porta?.disconnect();
+  porta = null;
 });

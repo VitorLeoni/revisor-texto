@@ -2,23 +2,19 @@
 
 Extensão para Edge e Chrome que corrige ortografia, gramática e pontuação nos campos de texto dos sites. Fiz para uso próprio, pensando em português do Brasil.
 
-A correção usa o [LanguageTool](https://languagetool.org) rodando no próprio computador. O navegador abre o corretor quando você pede uma revisão, e ele fecha sozinho depois de 10 minutos sem uso.
+A correção usa o [LanguageTool](https://languagetool.org) rodando no próprio computador. O corretor abre em segundo plano, sem janela, na primeira revisão, e continua pronto até você fechar o navegador.
 
 ## Instalação
 
 Precisa de Windows 10 ou 11 de 64 bits e cerca de 600 MB livres.
 
 1. Baixe ou clone este repositório.
-2. Abra o PowerShell na pasta do projeto e rode:
-
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File .\local\instalar.ps1
-   ```
-
-   Ele baixa o Java e o LanguageTool (cerca de 300 MB) para `.revisor-texto`, na sua pasta de usuário. Não precisa ser administrador.
+2. Dê dois cliques em `instalar.cmd`. Ele baixa o Java e o LanguageTool (cerca de 300 MB) para `.revisor-texto`, na sua pasta de usuário. Não precisa ser administrador.
 3. Abra `edge://extensions` ou `chrome://extensions` e ative o **Modo do desenvolvedor**.
 4. Clique em **Carregar sem pacote** (no Chrome, **Carregar sem compactação**) e escolha a pasta do projeto.
 5. Recarregue as abas que já estavam abertas.
+
+A instalação do passo 2 é feita uma vez em cada computador. O navegador não permite que uma extensão instale programas sozinha.
 
 Não apague a pasta depois de instalar, porque o navegador continua usando os arquivos dela.
 
@@ -53,12 +49,8 @@ javac --release 17 -encoding UTF-8 -cp "$lt\languagetool.jar;$lt\libs\*" -d buil
 jar cf local\corretor.jar -C build .
 ```
 
-Depois rode o instalador de novo.
+Depois rode `instalar.cmd` de novo.
 
 ## Remover
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\local\desinstalar.ps1
-```
-
-Depois remova a extensão na página de extensões do navegador.
+Dê dois cliques em `desinstalar.cmd` e remova a extensão na página de extensões do navegador.
