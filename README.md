@@ -26,7 +26,7 @@ A revisão automática vem desligada. O servidor público pede para não receber
 
 ## Limitações
 
-- Alguns erros que dependem do contexto passam, como "os meninos foi".
+- Alguns erros que dependem do contexto passam.
 - Nomes próprios e gírias podem ser apontados como erro. Dá para adicioná-los ao dicionário.
 - O serviço gratuito aceita cerca de 20 revisões por minuto.
 - Não deve funcionar no Google Docs.
