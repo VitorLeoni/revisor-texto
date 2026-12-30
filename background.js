@@ -42,7 +42,7 @@ function pedirLocal(texto, idioma) {
       p.disconnect();
       if (porta === p) porta = null;
       rejeitar(new Error("O corretor local demorou demais para responder. Tente de novo."));
-    }, 90000);
+    }, 180000);
     pendentes.set(id, {
       porta: p,
       resolver: (dados) => { clearTimeout(limite); resolver(dados); },
@@ -94,10 +94,13 @@ async function revisar(texto) {
         sugestoes: ordenarSugestoes(original, m.replacements.slice(0, 4).map((s) => s.value)),
         mensagem: m.message,
         ortografia: m.rule.issueType === "misspelling",
+        regra: m.rule.id,
+        tipo: m.rule.issueType,
       });
     }
   }
-  return semSobreposicao(portugues ? [...regrasDeEspaco(texto), ...erros, ...regrasLocais(texto)] : erros);
+  return semSobreposicao(portugues ? [...regrasDeEspaco(texto), ...erros, ...regrasLocais(texto)] : erros)
+    .map((e) => ({ ...e, confiavel: confiavel(e, texto) }));
 }
 
 chrome.runtime.onMessage.addListener((msg, _origem, responder) => {
@@ -112,6 +115,24 @@ chrome.runtime.onMessage.addListener((msg, _origem, responder) => {
 chrome.commands.onCommand.addListener(async (comando, aba) => {
   if (comando !== "revisar" || !aba?.id) return;
   chrome.tabs.sendMessage(aba.id, { tipo: "atalho" }).catch(() => {});
+});
+
+async function abrirCorretor() {
+  const { motor, abrirJunto, idioma } = await chrome.storage.local.get(PADROES);
+  if (motor !== "local" || !abrirJunto || porta) return;
+  await pedirLocal("Eu nao sei se voce vem. Voce nao sabe ,mas eu sei.", idioma).catch(() => {});
+}
+
+chrome.runtime.onStartup.addListener(abrirCorretor);
+chrome.runtime.onInstalled.addListener(abrirCorretor);
+chrome.windows.onCreated.addListener(abrirCorretor);
+
+chrome.storage.onChanged.addListener((mudancas, area) => {
+  if (area !== "local") return;
+  if (mudancas.motor?.newValue === "servidor") {
+    porta?.disconnect();
+    porta = null;
+  } else if (mudancas.motor || mudancas.abrirJunto) abrirCorretor();
 });
 
 chrome.windows.onRemoved.addListener(async () => {

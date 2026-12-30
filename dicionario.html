@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Meu dicionário</title>
+<style>
+  :root { color-scheme: light dark; --tinta:light-dark(#1d2327,#eef1f2); --suave:light-dark(#5d6870,#a5b0b6);
+          --linha:light-dark(#dfe4e7,#394348); --marca:light-dark(#0b6b5d,#5cc9b5); }
+  body { max-width:480px; margin:0 auto; padding:32px 16px; font:15px/1.5 system-ui,"Segoe UI",sans-serif;
+         color:var(--tinta); background:light-dark(#fff,#1f2528); }
+  h1 { margin:0 0 4px; font-size:22px; }
+  p { margin:0 0 14px; color:var(--suave); }
+  textarea { width:100%; box-sizing:border-box; padding:10px; font:inherit; resize:vertical;
+             border:1px solid var(--linha); border-radius:6px; }
+  div { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
+  button { padding:7px 14px; font:inherit; color:var(--tinta); background:none; border:1px solid var(--linha);
+           border-radius:6px; cursor:pointer; }
+  :focus-visible { outline:2px solid var(--marca); outline-offset:2px; }
+</style>
+</head>
+<body>
+  <h1>Meu dicionário</h1>
+  <p>Palavras que o corretor deve aceitar, uma por linha. As mudanças são salvas enquanto você digita.</p>
+  <textarea id="palavras" rows="14" aria-label="Palavras aceitas, uma por linha" spellcheck="false"></textarea>
+  <div>
+    <button type="button" id="exportar">Exportar arquivo</button>
+    <button type="button" id="importar">Importar arquivo</button>
+    <input type="file" id="arquivo" accept=".txt,text/plain" hidden>
+  </div>
+  <p id="aviso" role="status"></p>
+  <script src="core.js"></script>
+  <script src="dicionario.js"></script>
+</body>
+</html>

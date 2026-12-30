@@ -17,9 +17,8 @@
   small { display:block; color:var(--suave); font-size:12.5px; }
   input { width:17px; height:17px; margin:2px 0 0; accent-color:var(--marca); }
   select { font:inherit; padding:3px; }
-  details { padding:11px 0; border-bottom:1px solid var(--linha); }
-  summary { cursor:pointer; }
-  textarea { width:100%; box-sizing:border-box; margin-top:8px; font:inherit; resize:vertical; }
+  button { width:100%; margin-top:12px; padding:7px; font:inherit; color:var(--tinta); background:none;
+           border:1px solid var(--linha); border-radius:6px; cursor:pointer; }
   .rodape { margin-top:12px; }
 </style>
 </head>
@@ -32,6 +31,8 @@
       <option value="servidor">Servidor público</option>
     </select>
   </label>
+  <label id="linhaJunto"><span>Abrir junto com o navegador<small>Evita a espera na primeira revisão. Usa cerca de 600 MB de memória.</small></span>
+    <input type="checkbox" id="abrirJunto"></label>
   <label><span>Idioma</span>
     <select id="idioma">
       <option value="pt-BR">Português (Brasil)</option>
@@ -45,10 +46,7 @@
   <label><span>Revisar sozinho<small>Revisa quando você para de digitar e mostra o número de erros no botão.</small></span>
     <input type="checkbox" id="automatico"></label>
   <label id="linhaSite" hidden><span>Ativar neste site<small id="nomeSite"></small></span><input type="checkbox" id="site"></label>
-  <details>
-    <summary>Meu dicionário</summary>
-    <textarea id="palavras" rows="5" aria-label="Palavras aceitas, uma por linha" placeholder="Uma palavra por linha"></textarea>
-  </details>
+  <button type="button" id="dicionario">Meu dicionário</button>
   <p class="rodape" id="privacidade"></p>
   <script src="core.js"></script>
   <script src="popup.js"></script>

@@ -2,7 +2,7 @@
 
 Extensão para Edge e Chrome que corrige ortografia, gramática e pontuação nos campos de texto dos sites. Fiz para uso próprio, pensando em português do Brasil.
 
-A correção usa o [LanguageTool](https://languagetool.org) rodando no próprio computador. O corretor abre em segundo plano, sem janela, na primeira revisão, e continua pronto até você fechar o navegador.
+A correção usa o [LanguageTool](https://languagetool.org) rodando no próprio computador. O corretor abre junto com o navegador, em segundo plano e sem janela, e fecha com ele.
 
 ## Instalação
 
@@ -22,9 +22,11 @@ Não apague a pasta depois de instalar, porque o navegador continua usando os ar
 
 Escreva em um campo de texto e clique no botão verde, ou aperte `Alt+R`. As sugestões aparecem em um painel, e você pode aceitar uma por uma ou corrigir tudo de uma vez. `Ctrl+Z` desfaz.
 
-A primeira revisão demora uns 10 a 15 segundos, enquanto o corretor abre. Logo depois da instalação pode demorar mais. As seguintes são quase imediatas.
+O botão de corrigir tudo deixa de fora o que é duvidoso, como nomes próprios, gírias e casos com mais de uma resposta possível. Essas sugestões aparecem com a marca **Confira**.
 
-No ícone da extensão dá para trocar o idioma, editar o dicionário, desativar em um site e ligar a revisão automática.
+O corretor costuma levar de 10 a 30 segundos para ficar pronto depois que o navegador abre, ou mais se o computador estiver lento ou ocupado. Se preferir economizar memória, desligue **Abrir junto com o navegador** no ícone da extensão, e ele só abre na primeira revisão.
+
+No ícone da extensão dá para trocar o idioma, desativar em um site e ligar a revisão automática. Em **Meu dicionário** você edita as palavras aceitas e pode exportar ou importar a lista em um arquivo de texto.
 
 ## Privacidade
 

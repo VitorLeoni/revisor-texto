@@ -135,6 +135,7 @@ folha.replaceSync(`
   del { color:var(--risco); }
   ins { color:var(--novo); font-weight:600; text-decoration:none; }
   .motivo { margin-top:3px; font-size:12.5px; color:var(--suave); }
+  .conferir { padding:1px 6px; border:1px solid var(--linha); border-radius:4px; color:var(--suave); font-size:12px; }
   .acoes { display:flex; flex-wrap:wrap; gap:5px; margin-top:8px; }
   .sugestao { background:var(--leve); color:var(--novo); font-weight:600; white-space:pre-wrap; }
   .menor { font-size:12.5px; color:var(--suave); }
@@ -200,8 +201,11 @@ function mostrarPainel(titulo, ...conteudo) {
   const tituloEl = criar("strong", { textContent: titulo });
   tituloEl.setAttribute("role", "status");
   const topo = criar("header", {}, tituloEl);
-  if (erros.some((e) => e.sugestoes.length) && conteudo[0]?.tagName === "UL")
-    topo.append(botao("Corrigir tudo", "tudo", corrigirTudo));
+  const seguros = erros.filter((e) => e.confiavel).length;
+  if (seguros && conteudo[0]?.tagName === "UL") {
+    const duvidosos = erros.some((e) => !e.confiavel && e.sugestoes.length);
+    topo.append(botao(duvidosos ? `Corrigir ${seguros}` : "Corrigir tudo", "tudo", corrigirTudo));
+  }
   topo.append(fecharBtn);
   painel.replaceChildren(topo, ...conteudo);
   painel.hidden = false;
@@ -245,6 +249,8 @@ function item(erro) {
       refiltrar();
       await chrome.storage.local.set({ palavras: config.palavras });
     }));
+  if (!erro.confiavel && erro.sugestoes.length)
+    frase.prepend(criar("span", { className: "conferir", textContent: "Confira" }), " ");
   return criar("li", {}, frase, criar("p", { className: "motivo", textContent: erro.mensagem }), acoes);
 }
 
@@ -322,7 +328,7 @@ async function corrigir(trocas) {
 }
 
 async function corrigirTudo() {
-  const ok = await corrigir(erros.filter((e) => e.sugestoes.length).map((e) => [e, e.sugestoes[0]]));
+  const ok = await corrigir(erros.filter((e) => e.confiavel).map((e) => [e, e.sugestoes[0]]));
   if (ok) revisar();
 }
 

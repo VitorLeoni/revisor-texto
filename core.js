@@ -1,4 +1,4 @@
-const PADROES = { motor: "local", idioma: "pt-BR", automatico: false, botao: true, sitesBloqueados: [], palavras: [] };
+const PADROES = { motor: "local", abrirJunto: true, idioma: "pt-BR", automatico: false, botao: true, sitesBloqueados: [], palavras: [] };
 const LIMITE_TEXTO = 40000;
 
 function dividirTexto(texto, max = 9000) {
@@ -26,6 +26,8 @@ function regrasDeEspaco(texto) {
     add(m.index, m[0], m[1] + (m[2] ? " " : ""), "Não use espaço antes deste sinal, só depois.");
   for (const m of texto.matchAll(/(?<=\p{L}),(?=\p{L})/gu))
     add(m.index, ",", ", ", "Falta um espaço depois da vírgula.");
+  for (const m of texto.matchAll(/(?<![\p{L}\p{N}])(a)manha(?![\p{L}\p{N}])/giu))
+    if (m[0] !== m[0].toUpperCase()) add(m.index, m[0], m[1] + "manhã", "A palavra “amanhã” leva til.");
   return erros;
 }
 
@@ -55,6 +57,50 @@ function regrasLocais(texto) {
   }
   return erros;
 }
+
+const semAcento = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+function umaLetraDeDiferenca(a, b) {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  const restoA = a.slice(i);
+  const restoB = b.slice(i);
+  return restoA.slice(1) === restoB.slice(1) || restoA.slice(1) === restoB || restoA === restoB.slice(1) ||
+    (restoA[0] === restoB[1] && restoA[1] === restoB[0] && restoA.slice(2) === restoB.slice(2));
+}
+
+const PERGUNTA = /^[^\p{L}]*(quem|qual|quais|quando|onde|aonde|como|quanto|quantos|quantas|por ?que|o que|cadê|será)(?!\p{L})/iu;
+
+function confiavel(erro, texto) {
+  const { original, regra, tipo } = erro;
+  const sugestao = erro.sugestoes[0];
+  if (sugestao === undefined) return false;
+  if (!regra) return true;
+  if (tipo === "style") return false;
+
+  const antes = texto.slice(0, erro.inicio);
+  if (regra === "PUNCTUATION_PARAGRAPH_END")
+    return !PERGUNTA.test(antes.split(/[.!?…\n]/).pop() + original);
+
+  if (tipo === "grammar" && erro.sugestoes.length > 1)
+    return sugestao.split(" ")[0] === original.split(" ")[0];
+
+  if (!erro.ortografia) return true;
+  if (original.toLowerCase() === sugestao.toLowerCase()) return true;
+
+  const gritado = texto === texto.toUpperCase();
+  const soAcento = semAcento(original) === semAcento(sugestao);
+  if (!gritado && /^\p{Lu}/u.test(original)) {
+    const comecoDeFrase = /(^|[.!?…\n])[^\p{L}\p{N}]*$/u.test(antes);
+    return comecoDeFrase && (soAcento || !regra.startsWith("MORFOLOGIK"));
+  }
+  if (soAcento || !regra.startsWith("MORFOLOGIK")) return true;
+  return original.length >= 5 && umaLetraDeDiferenca(original.toLowerCase(), sugestao.toLowerCase());
+}
+
+const limparPalavras = (texto) =>
+  [...new Set(texto.toLowerCase().split(/\r?\n/).map((p) => p.trim()).filter(Boolean))];
 
 function semSobreposicao(erros) {
   const aceitos = [];

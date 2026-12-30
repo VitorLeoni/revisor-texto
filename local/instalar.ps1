@@ -59,7 +59,7 @@ Copy-Item (Join-Path $PSScriptRoot "corretor.jar") $destino -Force
 $iniciar = @'
 @echo off
 cd /d "%~dp0"
-java\bin\java.exe -Xmx768m -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Dfile.encoding=UTF-8 -cp "corretor.jar;languagetool\languagetool.jar;languagetool\libs\*;languagetool" Corretor 2>nul
+java\bin\java.exe -Xmx768m -XX:+UseSerialGC -Dfile.encoding=UTF-8 -cp "corretor.jar;languagetool\languagetool.jar;languagetool\libs\*;languagetool" Corretor 2>nul
 '@
 $semBom = New-Object System.Text.UTF8Encoding $false
 $bat = Join-Path $destino "iniciar.bat"
