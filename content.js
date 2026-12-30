@@ -5,6 +5,10 @@ let erros = [];
 let pedido = 0;
 let ocupado = false;
 let temporizador;
+let vigia;
+let revisando = false;
+let marcas = [];
+let ortografiaDoSite;
 const ignorados = new Set();
 
 const siteAtual = (() => {
@@ -13,6 +17,8 @@ const siteAtual = (() => {
   catch { return location.hostname; }
 })();
 const bloqueado = () => config.sitesBloqueados.includes(siteAtual);
+const sublinha = () => config.sublinhar && config.motor === "local" && !bloqueado() &&
+  campo && !(campo instanceof HTMLInputElement);
 const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const ehCampoSimples = (el) => el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement;
@@ -138,6 +144,12 @@ folha.replaceSync(`
   .conferir { padding:1px 6px; border:1px solid var(--linha); border-radius:4px; color:var(--suave); font-size:12px; }
   .acoes { display:flex; flex-wrap:wrap; gap:5px; margin-top:8px; }
   .sugestao { background:var(--leve); color:var(--novo); font-weight:600; white-space:pre-wrap; }
+  .marcas { position:fixed; overflow:hidden; pointer-events:none; }
+  .marcas path { fill:none; stroke:#d93025; stroke-width:1.4; }
+  .marcas .duvida { stroke:#c77700; stroke-width:2; stroke-dasharray:2 3; }
+  .espelho { position:fixed; visibility:hidden; pointer-events:none; }
+  .cartao { position:fixed; max-width:min(320px, calc(100vw - 16px)); padding:10px 12px; background:var(--fundo);
+            color:var(--tinta); border:1px solid var(--linha); border-radius:10px; box-shadow:0 8px 28px #0004; }
   .menor { font-size:12.5px; color:var(--suave); }
 `);
 sombra.adoptedStyleSheets = [folha];
@@ -160,7 +172,15 @@ abrir.hidden = true;
 const painel = criar("section", { className: "painel", hidden: true });
 painel.setAttribute("role", "dialog");
 painel.setAttribute("aria-label", "Revisor de Texto");
-sombra.append(abrir, painel);
+const SVG = "http://www.w3.org/2000/svg";
+const camada = document.createElementNS(SVG, "svg");
+camada.setAttribute("class", "marcas");
+camada.setAttribute("aria-hidden", "true");
+const espelho = criar("div", { className: "espelho", hidden: true });
+const cartao = criar("section", { className: "cartao", hidden: true });
+cartao.setAttribute("role", "dialog");
+cartao.setAttribute("aria-label", "Correção");
+sombra.append(espelho, camada, abrir, painel, cartao);
 
 sombra.addEventListener("mousedown", (e) => e.preventDefault());
 for (const tipo of ["keydown", "keyup", "keypress"])
@@ -168,6 +188,139 @@ for (const tipo of ["keydown", "keyup", "keypress"])
     if (tipo === "keydown" && e.key === "Escape") fechar(true);
     e.stopPropagation();
   });
+
+const ESTILOS_DO_ESPELHO = ["direction", "fontFamily", "fontSize", "fontStyle", "fontVariant", "fontWeight",
+  "fontStretch", "fontKerning", "fontFeatureSettings", "letterSpacing", "lineHeight", "tabSize", "textAlign", "textIndent",
+  "textTransform", "wordSpacing", "wordBreak", "overflowWrap", "whiteSpace", "paddingTop", "paddingRight",
+  "paddingBottom", "paddingLeft"];
+
+function trechosDoCampo() {
+  if (!ehCampoSimples(campo)) return mapear(campo).partes;
+  const r = campo.getBoundingClientRect();
+  if (Math.abs(r.width - campo.offsetWidth) > 1) return [];
+  const estilo = getComputedStyle(campo);
+  for (const nome of ESTILOS_DO_ESPELHO) espelho.style[nome] = estilo[nome];
+  espelho.style.width = `${campo.clientWidth}px`;
+  espelho.style.left = `${r.left + campo.clientLeft - campo.scrollLeft}px`;
+  espelho.style.top = `${r.top + campo.clientTop - campo.scrollTop}px`;
+  espelho.hidden = false;
+  espelho.textContent = `${texto}\u200b`;
+  return [{ no: espelho.firstChild, inicio: 0, fim: texto.length }];
+}
+
+function areaVisivel() {
+  const r = campo.getBoundingClientRect();
+  const area = { x: Math.max(0, r.left), y: Math.max(0, r.top), dir: Math.min(innerWidth, r.right), base: Math.min(innerHeight, r.bottom) };
+  if (ehCampoSimples(campo)) {
+    area.dir = Math.min(area.dir, r.left + campo.clientLeft + campo.clientWidth);
+    area.base = Math.min(area.base, r.top + campo.clientTop + campo.clientHeight);
+  }
+  for (let el = campo; el && el !== document.body && el !== document.documentElement; el = el.parentElement ?? el.getRootNode().host) {
+    if (el === campo && ehCampoSimples(campo)) continue;
+    const { overflowX, overflowY } = getComputedStyle(el);
+    if (overflowX === "visible" && overflowY === "visible") continue;
+    const c = el.getBoundingClientRect();
+    area.x = Math.max(area.x, c.left);
+    area.y = Math.max(area.y, c.top);
+    area.dir = Math.min(area.dir, c.right);
+    area.base = Math.min(area.base, c.bottom);
+  }
+  return area;
+}
+
+function ondular(x, y, largura) {
+  let d = `M${x} ${y}`;
+  for (let i = 1; i * 2.5 <= largura; i++) d += ` L${x + i * 2.5} ${y - (i % 2) * 2.5}`;
+  return d;
+}
+
+function ajustarOrtografiaDoSite() {
+  if (!campo) return;
+  if (sublinha() && ortografiaDoSite === undefined) {
+    ortografiaDoSite = campo.getAttribute("spellcheck");
+    campo.setAttribute("spellcheck", "false");
+  } else if (!sublinha() && ortografiaDoSite !== undefined) devolverOrtografia();
+}
+
+function devolverOrtografia() {
+  if (ortografiaDoSite === undefined) return;
+  if (ortografiaDoSite === null) campo.removeAttribute("spellcheck");
+  else campo.setAttribute("spellcheck", ortografiaDoSite);
+  ortografiaDoSite = undefined;
+}
+
+function apagarMarcas() {
+  marcas = [];
+  camada.replaceChildren();
+  espelho.hidden = true;
+}
+
+function acompanharTexto() {
+  const novo = lerTexto(campo);
+  if (novo === texto) return;
+  const limite = Math.min(novo.length, texto.length);
+  let inicio = 0;
+  while (inicio < limite && novo[inicio] === texto[inicio]) inicio++;
+  let sobra = 0;
+  while (sobra < limite - inicio && novo.at(-1 - sobra) === texto.at(-1 - sobra)) sobra++;
+  const fim = texto.length - sobra;
+  const delta = novo.length - texto.length;
+  erros = erros.flatMap((e) => {
+    if (e.inicio + e.original.length < inicio) return [e];
+    return e.inicio > fim ? [{ ...e, inicio: e.inicio + delta }] : [];
+  });
+  texto = novo;
+  pedido++;
+  cartao.hidden = true;
+  abrir.textContent = erros.length ? String(erros.length) : "✓";
+  agendar();
+}
+
+function desenhar() {
+  if (ocupado) return;
+  if (!sublinha() || !erros.length || !painel.hidden) { apagarMarcas(); return; }
+  acompanharTexto();
+  marcas = [];
+  const area = areaVisivel();
+  if (area.dir <= area.x || area.base <= area.y) { apagarMarcas(); return; }
+  const trechos = trechosDoCampo();
+  const riscos = [];
+  for (const erro of erros) {
+    const fim = erro.inicio + erro.original.length;
+    for (const t of trechos) {
+      if (!t.no || t.fim <= erro.inicio || t.inicio >= fim) continue;
+      const faixa = document.createRange();
+      faixa.setStart(t.no, Math.max(erro.inicio, t.inicio) - t.inicio);
+      faixa.setEnd(t.no, Math.min(fim, t.fim) - t.inicio);
+      for (const r of faixa.getClientRects()) {
+        if (!r.width || r.bottom < area.y || r.top > area.base || r.right < area.x || r.left > area.dir) continue;
+        marcas.push({ erro, r });
+        const risco = document.createElementNS(SVG, "path");
+        const x = r.left - area.x;
+        const y = r.bottom - area.y - 1;
+        const largura = Math.max(5, r.width);
+        risco.setAttribute("d", erro.confiavel ? ondular(x, y, largura) : `M${x} ${y - 1} h${largura}`);
+        if (!erro.confiavel) risco.setAttribute("class", "duvida");
+        riscos.push(risco);
+      }
+    }
+  }
+  espelho.hidden = true;
+  camada.style.left = `${area.x}px`;
+  camada.style.top = `${area.y}px`;
+  camada.style.width = `${area.dir - area.x}px`;
+  camada.style.height = `${area.base - area.y}px`;
+  camada.replaceChildren(...riscos);
+}
+
+function abrirCartao({ erro, r }) {
+  cartao.replaceChildren(criar("p", { className: "motivo", textContent: erro.mensagem }), acoesDe(erro, true));
+  cartao.hidden = false;
+  const c = cartao.getBoundingClientRect();
+  const abaixo = r.bottom + 6;
+  cartao.style.top = `${Math.max(8, abaixo + c.height > innerHeight - 8 ? r.top - c.height - 6 : abaixo)}px`;
+  cartao.style.left = `${Math.max(8, Math.min(r.left, innerWidth - c.width - 8))}px`;
+}
 
 function posicionar() {
   if (!campo) return;
@@ -180,6 +333,7 @@ function posicionar() {
   const topo = r.height >= 64 ? Math.min(r.bottom, innerHeight) - 36 : r.top - 32;
   abrir.style.left = `${Math.max(4, direita - largura - 10)}px`;
   abrir.style.top = `${Math.max(4, topo)}px`;
+  desenhar();
 
   if (painel.hidden) return;
   const p = painel.getBoundingClientRect();
@@ -209,6 +363,7 @@ function mostrarPainel(titulo, ...conteudo) {
   topo.append(fecharBtn);
   painel.replaceChildren(topo, ...conteudo);
   painel.hidden = false;
+  cartao.hidden = true;
   posicionar();
 }
 
@@ -235,9 +390,15 @@ function item(erro) {
   else frase.append(criar("del", { textContent: erro.original }));
   frase.append(depois + (fim + 28 < texto.length ? "…" : ""));
 
+  if (!erro.confiavel && erro.sugestoes.length)
+    frase.prepend(criar("span", { className: "conferir", textContent: "Confira" }), " ");
+  return criar("li", {}, frase, criar("p", { className: "motivo", textContent: erro.mensagem }), acoesDe(erro));
+}
+
+function acoesDe(erro, discreto) {
   const acoes = criar("div", { className: "acoes" });
   for (const s of erro.sugestoes)
-    acoes.append(botao(s.trim() ? s : s ? "espaço" : "Remover", "sugestao", () => corrigir([[erro, s]])));
+    acoes.append(botao(s.trim() ? s : s ? "espaço" : "Remover", "sugestao", () => corrigir([[erro, s]], discreto)));
   acoes.append(botao("Ignorar", "menor", () => {
     ignorados.add(erro.original + "|" + erro.mensagem);
     refiltrar();
@@ -249,9 +410,7 @@ function item(erro) {
       refiltrar();
       await chrome.storage.local.set({ palavras: config.palavras });
     }));
-  if (!erro.confiavel && erro.sugestoes.length)
-    frase.prepend(criar("span", { className: "conferir", textContent: "Confira" }), " ");
-  return criar("li", {}, frase, criar("p", { className: "motivo", textContent: erro.mensagem }), acoes);
+  return acoes;
 }
 
 function mostrarErros() {
@@ -266,7 +425,9 @@ const filtrar = (lista) => lista.filter((e) =>
 
 function refiltrar() {
   erros = filtrar(erros);
-  mostrarErros();
+  cartao.hidden = true;
+  if (painel.hidden) mostrarBotao(erros.length ? String(erros.length) : "✓");
+  else mostrarErros();
 }
 
 async function revisar({ silencioso = false, focar = false } = {}) {
@@ -285,8 +446,10 @@ async function revisar({ silencioso = false, focar = false } = {}) {
     : "Procurando erros no seu texto."); }
 
   let resposta;
+  revisando = true;
   try { resposta = await chrome.runtime.sendMessage({ tipo: "revisar", texto: enviado }); }
   catch { resposta = { falha: "A extensão foi atualizada. Recarregue esta página para continuar." }; }
+  finally { revisando = false; }
   if (meu !== pedido || alvo !== campo) return;
 
   if (resposta.falha) {
@@ -300,10 +463,12 @@ async function revisar({ silencioso = false, focar = false } = {}) {
   if (focar) painel.querySelector(".tudo, header button")?.focus();
 }
 
-async function corrigir(trocas) {
+async function corrigir(trocas, discreto) {
   if (ocupado || !campo) return;
   const alvo = campo;
-  if (lerTexto(alvo) !== texto) { revisar(); return; }
+  if (lerTexto(alvo) !== texto) { revisar({ silencioso: discreto }); return; }
+  pedido++;
+  cartao.hidden = true;
   ocupado = true;
   let falhou = false;
   try {
@@ -323,6 +488,7 @@ async function corrigir(trocas) {
   } finally { ocupado = false; }
   if (campo !== alvo) return;
   if (falhou) mostrarAviso("Correção interrompida", "Este site não aceitou uma das trocas. Confira o texto antes de continuar.", true);
+  else if (discreto) { mostrarBotao(erros.length ? String(erros.length) : "✓"); agendar(); }
   else mostrarErros();
   return !falhou;
 }
@@ -334,8 +500,11 @@ async function corrigirTudo() {
 
 function agendar() {
   clearTimeout(temporizador);
-  if (config.automatico && !bloqueado() && campo && !(campo instanceof HTMLInputElement))
-    temporizador = setTimeout(() => { if (painel.hidden) revisar({ silencioso: true }); }, 2500);
+  if (sublinha() || (config.automatico && !bloqueado() && campo && !(campo instanceof HTMLInputElement)))
+    temporizador = setTimeout(() => {
+      if (revisando || !cartao.hidden) agendar();
+      else if (painel.hidden) revisar({ silencioso: true });
+    }, sublinha() ? 1200 : 2500);
 }
 
 const observador = new ResizeObserver(posicionar);
@@ -347,10 +516,17 @@ function adotar(novo) {
   observador.observe(campo);
   if (!hospedeiro.isConnected) document.documentElement.append(hospedeiro);
   mostrarBotao("✓");
+  vigia = setInterval(() => { if (marcas.length || (sublinha() && erros.length)) posicionar(); }, 300);
+  ajustarOrtografiaDoSite();
+  if (sublinha()) agendar();
 }
 
 function largar() {
   clearTimeout(temporizador);
+  clearInterval(vigia);
+  apagarMarcas();
+  cartao.hidden = true;
+  devolverOrtografia();
   observador.disconnect();
   pedido++;
   campo = null;
@@ -375,6 +551,13 @@ document.addEventListener("focusout", () => {
 
 document.addEventListener("input", (e) => {
   if (ocupado || !campo || !e.composedPath().includes(campo)) return;
+  if (sublinha() && painel.hidden) {
+    if (erros.length) acompanharTexto();
+    pedido++;
+    posicionar();
+    agendar();
+    return;
+  }
   pedido++;
   erros = [];
   if (!painel.hidden) mostrarAviso("O texto mudou", "Revise de novo para ver as sugestões atuais.", true);
@@ -382,7 +565,24 @@ document.addEventListener("input", (e) => {
   agendar();
 }, true);
 
-addEventListener("scroll", posicionar, { capture: true, passive: true });
+document.addEventListener("mouseup", (e) => {
+  if (!e.isTrusted || e.button !== 0 || e.composedPath()[0] === hospedeiro) return;
+  cartao.hidden = true;
+  if (!marcas.length || !campo || !e.composedPath().includes(campo)) return;
+  if (ehCampoSimples(campo) ? campo.selectionStart !== campo.selectionEnd : !getSelection().isCollapsed) return;
+  const alvo = marcas.find(({ r }) =>
+    e.clientX >= r.left - 3 && e.clientX <= r.right + 3 && e.clientY >= r.top - 2 && e.clientY <= r.bottom + 3);
+  if (alvo) abrirCartao(alvo);
+}, true);
+
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || cartao.hidden) return;
+  cartao.hidden = true;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+}, true);
+
+addEventListener("scroll", () => { cartao.hidden = true; posicionar(); }, { capture: true, passive: true });
 addEventListener("resize", posicionar);
 
 chrome.runtime.onMessage.addListener((msg, _origem, responder) => {
@@ -397,6 +597,8 @@ chrome.runtime.onMessage.addListener((msg, _origem, responder) => {
 chrome.storage.onChanged.addListener((mudancas, area) => {
   if (area !== "local") return;
   for (const [k, v] of Object.entries(mudancas)) config[k] = v.newValue ?? PADROES[k];
+  if (!sublinha()) cartao.hidden = true;
+  ajustarOrtografiaDoSite();
   posicionar();
   agendar();
 });

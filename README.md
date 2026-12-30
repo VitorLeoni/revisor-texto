@@ -26,7 +26,9 @@ O botão de corrigir tudo deixa de fora o que é duvidoso, como nomes próprios,
 
 O corretor costuma levar de 10 a 30 segundos para ficar pronto depois que o navegador abre, ou mais se o computador estiver lento ou ocupado. Se preferir economizar memória, desligue **Abrir junto com o navegador** no ícone da extensão, e ele só abre na primeira revisão.
 
-No ícone da extensão dá para trocar o idioma, desativar em um site e ligar a revisão automática. Em **Meu dicionário** você edita as palavras aceitas e pode exportar ou importar a lista em um arquivo de texto.
+No ícone da extensão dá para trocar o idioma, desativar em um site e ligar a revisão automática. A opção **Sublinhar os erros no texto** vem desligada. Com ela ligada, os erros aparecem sublinhados enquanto você escreve, em vermelho, ou em amarelo quando vale conferir. Clique na palavra para ver as correções. Nesse campo, o corretor do navegador fica desativado para não marcar a mesma palavra duas vezes. Funciona só com o corretor no próprio computador.
+
+Em **Meu dicionário** você edita as palavras aceitas e pode exportar ou importar a lista em um arquivo de texto.
 
 ## Privacidade
 
